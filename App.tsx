@@ -5,6 +5,7 @@ const App: React.FC = () => {
   const [wallWidth, setWallWidth] = useState<string>('300');
   const [numObjects, setNumObjects] = useState<string>('3');
   const [objectWidth, setObjectWidth] = useState<string>('10.0');
+  const [desiredSpacing, setDesiredSpacing] = useState<string>('');
   const [results, setResults] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,9 +20,10 @@ const App: React.FC = () => {
     const wallW = parseFloat(wallWidth);
     const numObj = parseInt(numObjects, 10);
     const objW = parseFloat(objectWidth);
+    const space = parseFloat(desiredSpacing) || 0;
 
     if (isNaN(wallW) || isNaN(numObj) || isNaN(objW)) {
-      setError('Tutti i campi devono essere numeri validi.');
+      setError('Tutti i campi numerici devono essere validi.');
       return;
     }
 
@@ -40,6 +42,11 @@ const App: React.FC = () => {
       return;
     }
 
+    if (space < 0) {
+      setError('La spaziatura desiderata non può essere negativa.');
+      return;
+    }
+
     const totalObjectsWidth = numObj * objW;
     if (totalObjectsWidth > wallW) {
       setError('La larghezza totale degli oggetti non può superare la larghezza del muro.');
@@ -48,35 +55,67 @@ const App: React.FC = () => {
 
     let resultHtml = '';
 
-    if (numObj === 1) {
-      const startPos = (wallW - objW) / 2;
-      const objCenter = startPos + (objW / 2);
-      const objEnd = startPos + objW;
+    // Logic for specified spacing (and more than one object)
+    if (space > 0 && numObj > 1) {
+      const totalInnerGapsWidth = (numObj - 1) * space;
+      const totalOccupiedWidth = totalObjectsWidth + totalInnerGapsWidth;
 
-      resultHtml = `Oggetto 1:\n`;
-      resultHtml += `  Inizio a: ${startPos.toFixed(1)} cm\n`;
-      resultHtml += `  Centro a: <span class="text-red-500 font-bold">${objCenter.toFixed(1)} cm</span>\n`;
-      resultHtml += `  Fine a:   ${objEnd.toFixed(1)} cm\n`;
-    } else {
-      const totalEmptySpace = wallW - totalObjectsWidth;
-      const numGaps = numObj + 1;
-      const gapSize = totalEmptySpace / numGaps;
+      if (totalOccupiedWidth > wallW) {
+        setError('La larghezza totale degli oggetti e degli spazi desiderati supera la larghezza del muro.');
+        return;
+      }
 
-      resultHtml = `Dimensione spazio tra oggetti (e tra oggetto e muro):\n`;
-      resultHtml += `<span class="text-red-500 font-bold">${gapSize.toFixed(1)} cm</span>\n\n`;
+      const sideGap = (wallW - totalOccupiedWidth) / 2;
 
-      let currentPos = gapSize;
+      resultHtml = `Spazio laterale (muro-oggetto):\n`;
+      resultHtml += `<span class="text-red-500 font-bold">${sideGap.toFixed(1)} cm</span>\n`;
+      resultHtml += `Spazio tra oggetti (impostato):\n`;
+      resultHtml += `<span class="text-red-500 font-bold">${space.toFixed(1)} cm</span>\n\n`;
+
+      let currentPos = sideGap;
       for (let i = 0; i < numObj; i++) {
         const startPos = currentPos;
         const objCenter = startPos + (objW / 2);
         const objEnd = startPos + objW;
-        
+
         resultHtml += `Oggetto ${i + 1}:\n`;
         resultHtml += `  Inizio a: ${startPos.toFixed(1)} cm\n`;
         resultHtml += `  Centro a: <span class="text-red-500 font-bold">${objCenter.toFixed(1)} cm</span>\n`;
         resultHtml += `  Fine a:   ${objEnd.toFixed(1)} cm\n\n`;
-        
-        currentPos = objEnd + gapSize;
+
+        currentPos = objEnd + space;
+      }
+    } else { // Original logic for uniform spacing
+      if (numObj === 1) {
+        const startPos = (wallW - objW) / 2;
+        const objCenter = startPos + (objW / 2);
+        const objEnd = startPos + objW;
+
+        resultHtml = `Oggetto 1:\n`;
+        resultHtml += `  Inizio a: ${startPos.toFixed(1)} cm\n`;
+        resultHtml += `  Centro a: <span class="text-red-500 font-bold">${objCenter.toFixed(1)} cm</span>\n`;
+        resultHtml += `  Fine a:   ${objEnd.toFixed(1)} cm\n`;
+      } else {
+        const totalEmptySpace = wallW - totalObjectsWidth;
+        const numGaps = numObj + 1;
+        const gapSize = totalEmptySpace / numGaps;
+
+        resultHtml = `Dimensione spazio tra oggetti (e tra oggetto e muro):\n`;
+        resultHtml += `<span class="text-red-500 font-bold">${gapSize.toFixed(1)} cm</span>\n\n`;
+
+        let currentPos = gapSize;
+        for (let i = 0; i < numObj; i++) {
+          const startPos = currentPos;
+          const objCenter = startPos + (objW / 2);
+          const objEnd = startPos + objW;
+          
+          resultHtml += `Oggetto ${i + 1}:\n`;
+          resultHtml += `  Inizio a: ${startPos.toFixed(1)} cm\n`;
+          resultHtml += `  Centro a: <span class="text-red-500 font-bold">${objCenter.toFixed(1)} cm</span>\n`;
+          resultHtml += `  Fine a:   ${objEnd.toFixed(1)} cm\n\n`;
+          
+          currentPos = objEnd + gapSize;
+        }
       }
     }
     setResults(resultHtml.trim());
@@ -131,6 +170,22 @@ const App: React.FC = () => {
                 onChange={(e) => setObjectWidth(e.target.value)}
                 onFocus={handleFocus}
                 step="0.1"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+              />
+            </div>
+            <div>
+              <label htmlFor="desiredSpacing" className="block text-sm font-medium text-gray-600 mb-1">
+                Spaziatura Desiderata (cm) <span className="font-normal text-gray-500">(opzionale)</span>:
+              </label>
+              <input
+                type="number"
+                id="desiredSpacing"
+                value={desiredSpacing}
+                onChange={(e) => setDesiredSpacing(e.target.value)}
+                onFocus={handleFocus}
+                step="0.1"
+                min="0"
+                placeholder="Lascia vuoto per spaziatura uniforme"
                 className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
               />
             </div>
